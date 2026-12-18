@@ -1,0 +1,22 @@
+name: Onboard payment refund API
+on:
+  workflow_dispatch:
+
+jobs:
+  onboard:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+
+      - id: onboard
+        uses: postman-cs/postman-api-onboarding-action@v3
+        with:
+          project-name: payment-refund-api
+          spec-url: https://raw.githubusercontent.com/dattasanthosh/cse-case-study-exercise/main/specs/payment-refund-api-openapi.yaml
+          postman-region: us
+          postman-api-key: ${{ secrets.POSTMAN_API_KEY }}
+          postman-access-token: ${{ secrets.POSTMAN_ACCESS_TOKEN }}
+          github-token: ${{ github.token }}
