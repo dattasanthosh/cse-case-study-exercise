@@ -1,54 +1,45 @@
-# Adaptation analysis: claims-processing-api
+# Second service: claims processing API
 
-Second service: `specs/claims-processing-api-openapi.yaml` (insurance claims, mixed Lambda and ECS, deployed with GitLab CI).
-Compared against the onboarded service: `payment-refund-api` (Lambda behind API Gateway, GitHub Actions).
+Spec: `specs/claims-processing-api-openapi.yaml`. It is an insurance claims service on a mix of Lambda and ECS, deployed with GitLab CI. I compared it with the payment refund API I actually ran.
 
-Short answer: the onboarding inputs and the generated assets stay the same. What changes is where the automation runs, how it authenticates, and what the platform team must provide. No change to the pattern, three changes to the plumbing.
+Short version: the onboarding itself barely changes. What changes is where the automation runs, how it logs in, and what the platform team has to give me.
 
-## What the two specs have in common
+## What is the same
 
-Both are OpenAPI 3.0.3, have a `/health` endpoint, list prod and lower environments under `servers`, use OAuth 2.0, and define error responses. So bootstrap treats them identically: one workspace, one Spec Hub entry, baseline, Smoke and Contract collections, one environment.
+- Both specs are OpenAPI 3.0.3 and both have a `/health` endpoint and a list of servers.
+- The workflow inputs are the same two: project name and spec URL.
+- I get the same output: a workspace, a spec in Spec Hub, three collections (baseline, Smoke, Contract), an environment, and `.postman/resources.yaml`.
+- The generated CI only does three things: log in with the Postman CLI, run Smoke, run Contract, both by ID. That works anywhere the CLI runs.
 
-## What differs
+## What is different
 
-| Area | payment-refund-api | claims-processing-api | Effect |
-|---|---|---|---|
-| Runtime | Lambda behind API Gateway | Mixed Lambda and ECS | Latency differs by endpoint (cold starts versus warm containers). The default `RESPONSE_TIME_THRESHOLD` of 2000 ms may be too tight or too loose per service. Tune the environment value, not the collections. |
-| CI/CD | GitHub Actions | GitLab CI, no plan to move | The onboarding action and the generated `ci.yml` are GitHub only. This is the main change. |
-| Auth | OAuth 2.0 and JWT bearer | `X-API-Key` header (internal) and OAuth 2.0 client credentials (external) | The API key variant is easier for CI. Needs a secret per environment. Client credentials is machine friendly, unlike the payments collection auth block, which uses authorization code. |
-| Servers | prod, UAT, QA, dev | prod, staging, dev | Environment count differs. The generated environment is only `prod` with an empty base URL, so staging and dev environments have to be created and filled. |
-| Workflow shape | Mostly independent requests | A lifecycle: file a claim, adjudicate, then settle, with `409` on duplicates and on already adjudicated claims | Generated Smoke and Contract hit each endpoint on its own. They need real claim IDs and cannot cover the sequence. Needs seeded test data or a hand written flow. |
-| Spec quality | One invalid example (`amount: null`) | The description mentions a file upload rate limit of 20 requests per minute, but there is no upload endpoint in the paths | The spec text and the paths disagree. Treat as drift to confirm with the team that owns the service. |
+| | Payment refund | Claims |
+|---|---|---|
+| Where it runs | Lambda behind API Gateway | Lambda and ECS mixed |
+| CI | GitHub Actions | GitLab CI |
+| Login | OAuth 2.0 and JWT | API key in a header, or OAuth client credentials |
+| Environments | prod, UAT, QA, dev | prod, staging, dev |
+| Shape | Separate requests | A sequence: file a claim, adjudicate it, then settle it |
 
-## What stays the same
+Things that follow from that:
 
-- `project-name` and `spec-url` are the only per service inputs to the orchestrator.
-- The three collections, the environment, `.postman/resources.yaml`, and the generated assertions.
-- The ID driven CI logic: read collection and environment IDs from `resources.yaml`, log in with the Postman CLI, run Smoke then Contract.
-- The secrets contract: a Postman API key, a Postman access token, and a token that can write to the repo.
-
-## What changes, step by step
-
-1. Where onboarding runs. GitHub Actions cannot run in a GitLab pipeline. Two options:
-   - Option A (recommended for the pilot): run the orchestrator from a central GitHub repo owned by the platform team, pointing `spec-url` at the claims spec. This needs a fetchable URL, so for a private GitLab repo the runner needs a read token, or the spec is mirrored.
-   - Option B (the longer term fix): run the same steps from GitLab CI using the Postman CLI. The generated `ci.yml` does little beyond three Postman CLI commands (`postman login --with-api-key`, then `postman collection run <collection id> -e <environment id>` twice). A `.gitlab-ci.yml` job can do the same using the IDs in `.postman/resources.yaml`. The orchestrator action's README says workspace to repo linking supports GitLab (cloud and self hosted). I have not tested that here. Treat it as something to confirm in the first working session.
-2. Environment values. Create `staging` and `dev` environments. Set `baseUrl` for each. Store the `X-API-Key` as a secret environment variable, not in the repo.
-3. CI variables in GitLab. `POSTMAN_API_KEY` (masked, protected), the API key for the test environment, and a project access token if the pipeline commits generated files back.
-4. Test data. A known claim ID in staging for `GET /claims/{claimId}`, and a decision on whether adjudicate and settlement are safe to call in a shared staging environment.
+- **Response times.** Lambda and containers answer at different speeds, so the 2000 ms Smoke limit may be wrong for some endpoints. I change the environment value, not the collections.
+- **GitLab.** The onboarding action is a GitHub Action, so it cannot run inside a GitLab pipeline. For the pilot I would run onboarding from one central GitHub repo that I control, and point it at the claims spec. Longer term, a GitLab CI job can run the same two Postman CLI commands as the generated `ci.yml`, using the IDs in `.postman/resources.yaml`. The action's README says linking a workspace to a GitLab repo is supported. I have not tried it.
+- **Login.** The API key is easier to use in CI than the browser OAuth flow on the payments collection. It still has to be stored as a secret in the environment, not in the repo.
+- **The claim sequence.** The generated tests call each endpoint on its own. They need a real claim ID and cannot test the order of the steps. Someone has to give me seeded test data, or write a short flow by hand.
+- **Spec problem.** The spec text mentions a file upload limit of 20 requests a minute, but there is no upload endpoint in the paths. I would ask the service owner which one is right.
 
 ## What I need from the platform team
 
-- A read only token or a mirror so the runner can fetch the spec from GitLab.
-- A GitLab runner that can reach `api.getpostman.com` (outbound HTTPS), plus the Postman CLI available on the image or allowed to install.
-- A GitLab project access token with repository write if the pipeline commits generated files.
-- Network path from the runner to the claims staging endpoint, and a non production API key.
-- Confirmation of which backend (Lambda or ECS) serves which routes, so response time thresholds can be set per environment.
-- One named owner per service to answer spec drift questions.
+- A way for the runner to read the spec from GitLab (a read token, or a mirror).
+- A GitLab runner that can reach `api.getpostman.com`, with the Postman CLI available.
+- A project access token with write access, if the pipeline will commit generated files back.
+- Base URLs and a non production API key for staging and dev.
+- Which routes run on Lambda and which on ECS, so I can set sensible time limits.
+- One named owner for the service who can answer questions about the spec.
 
-## How little actually changes
+## What this tells me
 
-About four things change per service: the two orchestrator inputs, the environment values, the auth secret, and the CI target. Everything the workflow generates, and everything the team reads afterwards, has the same shape for both services. The one structural exception is GitLab, and it is contained to one pipeline job.
+Only four things change per service: the two inputs, the environment values, the login secret and where CI runs. GitLab is the only structural difference, and it only affects one pipeline job.
 
-## Third service, for contrast
-
-`loan-origination-api` (ECS behind ALB) uses mutual TLS for service to service calls. The generated `ci.yml` already contains optional steps that read a client certificate, key and CA bundle from secrets (`POSTMAN_SSL_CLIENT_CERT_B64` and related). So mTLS is a secrets request to the platform team, not a workflow change.
+The loan origination API is a third example. It uses mutual TLS between services, and the generated `ci.yml` already has optional steps for a client certificate and key stored as secrets. So that one is a secrets request to the platform team, not a change to the workflow.
