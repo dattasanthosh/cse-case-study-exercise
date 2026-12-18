@@ -1,0 +1,12 @@
+version: 2
+workspace:
+  id: 745afd8c-fc6c-41bd-95fe-9030e5264681
+canonical:
+  collections:
+    ../postman/collections/payment-refund-api: 17294421-838aee1d-9d96-5f91-bbd4-680696a8ea1a
+    ../postman/collections/[Smoke] payment-refund-api: 17294421-17824da1-0c7a-5e24-86b6-8ccfe25fbe15
+    ../postman/collections/[Contract] payment-refund-api: 17294421-9d1c7862-ba27-5fd7-ab0b-4e17ff247f3e
+  environments:
+    ../postman/environments/prod.postman_environment.json: 17294421-f0d42059-dec3-4e6b-83d2-51786a30e85e
+  specs:
+    spec-url:https://raw.githubusercontent.com/dattasanthosh/cse-case-study-exercise/main/specs/payment-refund-api-openapi.yaml: a0f0b208-297d-4a4f-b053-1b4c12244c7a
