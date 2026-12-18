@@ -10,6 +10,8 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v5
+        with:
+          token: ${{ secrets.GH_PAT }}
 
       - id: onboard
         uses: postman-cs/postman-api-onboarding-action@v3
@@ -19,4 +21,4 @@ jobs:
           postman-region: us
           postman-api-key: ${{ secrets.POSTMAN_API_KEY }}
           postman-access-token: ${{ secrets.POSTMAN_ACCESS_TOKEN }}
-          github-token: ${{ github.token }}
+          github-token: ${{ secrets.GH_PAT }}
