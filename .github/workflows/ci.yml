@@ -62,12 +62,14 @@ jobs:
       - name: Run Smoke Tests
         env:
           CI_ENVIRONMENT: ${{ vars.CI_ENVIRONMENT || 'Production' }}
+          BASE_URL: ${{ vars.BASE_URL }}
           POSTMAN_SSL_CLIENT_PASSPHRASE: ${{ secrets.POSTMAN_SSL_CLIENT_PASSPHRASE }}
         run: |
           CMD=(postman collection run "$POSTMAN_SMOKE_COLLECTION_UID"
             -e "$POSTMAN_ENVIRONMENT_UID"
             --report-events
-            --env-var "CI_ENVIRONMENT=$CI_ENVIRONMENT")
+            --env-var "CI_ENVIRONMENT=$CI_ENVIRONMENT"
+            --env-var "baseUrl=$BASE_URL")
           if [ -f "$RUNNER_TEMP/postman-ssl/client.crt" ]; then
             CMD+=(--ssl-client-cert "$RUNNER_TEMP/postman-ssl/client.crt"
               --ssl-client-key "$RUNNER_TEMP/postman-ssl/client.key")
@@ -82,12 +84,14 @@ jobs:
       - name: Run Contract Tests
         env:
           CI_ENVIRONMENT: ${{ vars.CI_ENVIRONMENT || 'Production' }}
+          BASE_URL: ${{ vars.BASE_URL }}
           POSTMAN_SSL_CLIENT_PASSPHRASE: ${{ secrets.POSTMAN_SSL_CLIENT_PASSPHRASE }}
         run: |
           CMD=(postman collection run "$POSTMAN_CONTRACT_COLLECTION_UID"
             -e "$POSTMAN_ENVIRONMENT_UID"
             --report-events
-            --env-var "CI_ENVIRONMENT=$CI_ENVIRONMENT")
+            --env-var "CI_ENVIRONMENT=$CI_ENVIRONMENT"
+            --env-var "baseUrl=$BASE_URL")
           if [ -f "$RUNNER_TEMP/postman-ssl/client.crt" ]; then
             CMD+=(--ssl-client-cert "$RUNNER_TEMP/postman-ssl/client.crt"
               --ssl-client-key "$RUNNER_TEMP/postman-ssl/client.key")
