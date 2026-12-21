@@ -48,13 +48,15 @@ So the platform team can own Smoke and Contract for every service, and each serv
 2. The collection auth is a browser based OAuth flow. CI cannot do that, so it needs a machine credential.
 3. The spec has a bad example. The create refund example sends `amount: null` but the schema says integer. The action logged a mismatch, skipped the repair, and the Smoke request carries the null.
 4. The mock is public by default. A bank would want to decide that on purpose.
-5. The generated CI failed on its first run, because of the empty base URL. The onboarding job was green and the tests behind it were not. That gap is the main thing I would warn the customer about.
+5. The generated CI failed on its first runs because of the empty base URL (the requests went to `http:///health`). The onboarding job was green and the tests behind it were not. That gap is the main thing I would warn the customer about.
+6. After I set `baseUrl` from a repo variable (`BASE_URL`, pointing at the mock), the generated CI sent real requests: 17 of 18 checks passed. The one failure is `POST /refunds` returning 503. Most likely cause: the spec has an invalid `amount: null` example, and the mock answered with one of the spec's error examples. Contract tests did not run, because the Smoke step failed first and stopped the job.
 
 ## What went wrong while building
 
 1. First attempt: the job failed with a 401 ("Personal API key detected, cannot mint a service-account access token"). I had not saved the access token secret, so the action tried to create one from my personal key. I fixed it with `postman login` and saved the token. A service account key is the better long term setup, since the token expires.
 2. Second attempt: bootstrap worked, but the push failed because the default GitHub token cannot write workflow files. I fixed it with a token that has `repo` and `workflow` scopes. For a customer, a GitHub App owned by the platform team is the right answer.
 3. My fix did not work at first because re-running jobs replays the old commit. A fresh run worked.
+4. The generated CI took `baseUrl` from the Postman cloud environment, and the value I typed was not synced there. I changed one thing in the generated `ci.yml`: it now passes `baseUrl` from the repo variable `BASE_URL`. A later onboarding run may regenerate `ci.yml` and remove this change. For a real customer, the platform team would own that variable per environment.
 
 ## What I checked
 
@@ -72,4 +74,4 @@ So the platform team can own Smoke and Contract for every service, and each serv
 
 ## How I used AI
 
-I used AI for debugging errors and for the final write up suggestions
+I used Claude for debugging the errors!
